@@ -1,0 +1,11 @@
+{
+  "name": "sim",
+  "version": "2.0.0",
+  "description": "Cortex triage co-pilot simulator — text-based persona ↔ co-pilot conversations, no UI form.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "type": "commonjs",
+  "dependencies": {}
+}

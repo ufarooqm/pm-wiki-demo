@@ -1,0 +1,34 @@
+# Transient demo state
+sim/.snapshot/
+sim/.replays/
+!sim/.replays/run-1777225800000/
+sim/.findings/
+.demo-stage/
+.snapshot/
+
+# Node
+node_modules/
+package-lock.json
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Local Obsidian state
+.obsidian/workspace*
+.obsidian/cache/
+
+# Anything that smells like secrets
+.env
+.env.*
+*.pem
+*.key
+auth.json
+credentials*
+.npmrc
+*api_key*
+*secret*

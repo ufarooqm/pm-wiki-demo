@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cortex PM Demo — Co-Pilot Lab</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c232c;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --analyst: #2ea043;
+    --copilot: #d29922;
+    --thought: #6e7681;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, Roboto, sans-serif; color: var(--text); background: var(--bg); }
+  header.top { padding: 14px 18px 0; background: var(--panel); border-bottom: 1px solid var(--border); }
+  header.top .row1 { display: flex; align-items: center; gap: 18px; padding-bottom: 12px; }
+  header.top h1 { margin: 0; font-size: 15px; font-weight: 600; }
+  header.top .badges { display: flex; gap: 8px; font-size: 11px; color: var(--muted); flex: 1; }
+  header.top .badges span { padding: 2px 8px; border: 1px solid var(--border); border-radius: 3px; }
+  header.top .reset-controls { display: flex; gap: 6px; align-items: center; }
+  header.top .reset-controls button { padding: 5px 10px; font-size: 11px; }
+  header.top .reset-controls .snap-info { font-size: 10.5px; color: var(--muted); padding-right: 6px; }
+
+  .tabs { display: flex; gap: 4px; }
+  .tab { background: transparent; border: none; color: var(--muted); padding: 10px 18px; font-size: 13px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; font-family: inherit; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab .num { font-family: ui-monospace, Menlo, monospace; font-size: 11px; opacity: 0.7; margin-right: 6px; }
+
+  main { padding: 18px; max-width: 1400px; margin: 0 auto; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; margin-bottom: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+  .panel p.intro { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+  label { display: block; font-size: 11px; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea, select, button { font-family: inherit; font-size: 12px; }
+  input, textarea, select { width: 100%; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 7px 9px; outline: none; }
+  textarea { resize: vertical; min-height: 90px; }
+  button { background: var(--accent); color: #0b1320; border: none; border-radius: 4px; padding: 9px 14px; cursor: pointer; font-weight: 600; }
+  button:hover { filter: brightness(1.08); }
+  button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .row.tight { gap: 4px; }
+
+  /* Co-pilot test layout */
+  .chat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; min-height: 540px; margin-top: 14px; }
+  .chat-pane { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .chat-pane > header { padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--panel-2); display: flex; flex-direction: column; gap: 2px; }
+  .chat-pane .persona-name { font-weight: 600; font-size: 12px; }
+  .chat-pane .persona-status { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .chat-body { flex: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-height: 540px; }
+  .msg { max-width: 92%; padding: 6px 9px; border-radius: 8px; font-size: 11.5px; line-height: 1.4; word-wrap: break-word; }
+  .msg.analyst { background: rgba(46, 160, 67, 0.16); border: 1px solid rgba(46, 160, 67, 0.3); align-self: flex-end; }
+  .msg.copilot { background: rgba(210, 153, 34, 0.14); border: 1px solid rgba(210, 153, 34, 0.3); align-self: flex-start; }
+  .msg .who { font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; }
+  .thought { font-style: italic; color: var(--thought); font-size: 10.5px; align-self: stretch; padding: 4px 9px; border-left: 2px solid var(--thought); margin-left: 2px; }
+  .verdict { padding: 6px 9px; border-radius: 4px; font-size: 11px; font-weight: 600; text-align: center; margin-top: 6px; }
+  .verdict.escalate { background: rgba(46, 160, 67, 0.2); color: #56d364; }
+  .verdict.contain { background: rgba(210, 153, 34, 0.2); color: #e3b341; }
+  .verdict.dismiss { background: rgba(248, 81, 73, 0.18); color: #f85149; }
+  .verdict.give-up, .verdict.max-turns { background: rgba(248, 81, 73, 0.25); color: #ff7b72; }
+
+  .log { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; max-height: 240px; overflow-y: auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--muted); margin-top: 14px; }
+  .log .line { padding: 2px 0; }
+  .log .line.tool { color: #79c0ff; }
+  .log .line.eval-pass { color: #56d364; font-weight: 600; }
+  .log .line.eval-fail { color: #f85149; font-weight: 600; }
+
+  pre.brief { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 14px 16px; font-size: 12px; line-height: 1.55; white-space: pre-wrap; color: var(--text); margin-top: 14px; }
+  .small { font-size: 10.5px; color: var(--muted); }
+
+  .ref { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--muted); }
+  .controls-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .controls-row > * { flex: 0 0 auto; }
+  .controls-row select { width: 280px; }
+  .controls-row button { padding: 9px 18px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row1">
+    <h1>Cortex PM Demo — Co-Pilot Lab</h1>
+    <div class="badges">
+      <span>Prompt under test: <span class="ref">product/copilot-prompt.md</span></span>
+      <span>Scenario: <span class="ref">sim/scenarios/alert-001.json</span></span>
+    </div>
+    <div class="reset-controls">
+      <span class="snap-info" id="snap-info">snapshot: …</span>
+      <button class="secondary" id="snap-btn" title="Save the current raw/ and wiki/ state as the new baseline">📸 Snapshot</button>
+      <button class="secondary" id="reset-btn" title="Restore raw/ and wiki/ from the saved baseline; deletes any new replay runs">↺ Reset</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tab="ingest"><span class="num">01</span>Wiki ingest</button>
+    <button class="tab" data-tab="copilot"><span class="num">02</span>Co-pilot test</button>
+    <button class="tab" data-tab="brief"><span class="num">03</span>Morning briefing</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ TAB 1: WIKI INGEST ============ -->
+  <section class="tab-panel active" id="panel-ingest">
+    <div class="panel">
+      <h2>Demo 1 — Wiki ingest</h2>
+      <p class="intro">Send a fake Slack message, ticket, or DM. The headless agent reads it, identifies what topics, people, and decisions it touches, and updates the wiki. Watch the log below stream what files it edits.</p>
+
+      <label>Quick presets <span class="small">(click to pre-fill)</span></label>
+      <div class="row tight" style="margin-bottom: 4px;">
+        <button class="secondary" data-preset="maya-dm">Maya DM</button>
+        <button class="secondary" data-preset="marcus-ping">Marcus ping</button>
+        <button class="secondary" data-preset="customer-ticket">Customer ticket</button>
+        <button class="secondary" data-preset="sundeep-slack">Sundeep Slack</button>
+      </div>
+
+      <label>Type</label>
+      <select id="slack-type">
+        <option value="slack">Slack channel message</option>
+        <option value="dm">Direct message</option>
+        <option value="ticket">Customer escalation ticket</option>
+      </select>
+
+      <div id="slack-channel-row">
+        <label>Channel</label>
+        <select id="slack-channel">
+          <option>leadership-security</option>
+          <option>eng-cortex</option>
+          <option>pm-team</option>
+        </select>
+      </div>
+
+      <div id="slack-sender-row">
+        <label>From</label>
+        <input id="slack-sender" value="maya.reyes">
+      </div>
+
+      <label>Content</label>
+      <textarea id="slack-content" placeholder="Paste a Slack message body, DM, or ticket text — or click a preset above."></textarea>
+
+      <div class="row" style="margin-top: 12px;">
+        <button id="send-slack">Send to wiki</button>
+        <div></div>
+      </div>
+    </div>
+
+    <div class="log" id="ingest-log"><div class="line">Ready. Pick a type, write something, hit Send.</div></div>
+  </section>
+
+  <!-- ============ TAB 2: CO-PILOT TEST ============ -->
+  <section class="tab-panel" id="panel-copilot">
+    <div class="panel">
+      <h2>Demo 2 — Synthetic users (co-pilot test)</h2>
+      <p class="intro">Spawn 5 SOC analyst personas, each holding a conversation with the triage co-pilot driven by the prompt under test. Watch the analysts struggle in real time — when the conversation ends, a consolidator skill writes a ranked friction page back into the wiki at <span class="ref">wiki/topics/triage-flow-findings.md</span>.</p>
+
+      <div class="controls-row">
+        <button id="run-test">▶ Run test</button>
+        <button class="secondary" id="show-prompt">View prompt under test</button>
+        <select id="replay-select" class="secondary"><option value="">— or replay a past run —</option></select>
+        <button class="secondary" id="replay-btn">Replay</button>
+      </div>
+    </div>
+
+    <div class="chat-grid" id="chat-grid"></div>
+    <div class="log" id="copilot-log"><div class="line">Ready. Click ▶ Run test (live, ~3-6 min) or pick a replay above.</div></div>
+  </section>
+
+  <!-- ============ TAB 3: BRIEFING ============ -->
+  <section class="tab-panel" id="panel-brief">
+    <div class="panel">
+      <h2>Demo 3 — Morning briefing</h2>
+      <p class="intro">The routine reads the wiki + today's calendar, weights signals by recency × sender gravity × cross-source frequency, suppresses noise, and outputs four ranked lines of what matters now. Saves to <span class="ref">wiki/briefings/&lt;date&gt;-morning.md</span>.</p>
+
+      <div class="controls-row">
+        <button id="run-brief">☀ Run briefing routine</button>
+      </div>
+    </div>
+
+    <pre class="brief" id="brief-output" style="display:none"></pre>
+    <div class="log" id="brief-log"><div class="line">Ready. Click ☀ Run briefing.</div></div>
+  </section>
+
+</main>
+
+<script>
+const PERSONAS = [
+  { id: 'aisha',  label: 'Aisha — Tier-1 analyst',     color: '#E65100' },
+  { id: 'daniel', label: 'Daniel — Tier-2 analyst',    color: '#2E7D32' },
+  { id: 'carla',  label: 'Carla — SOC team lead',      color: '#7B1FA2' },
+  { id: 'wei',    label: 'Wei — Cloud security eng',   color: '#C62828' },
+  { id: 'henry',  label: 'Henry — MSSP analyst',       color: '#1565C0' },
+];
+
+// Tab switching
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
+  };
+});
+
+// Per-tab logs
+function logTo(tab, text, cls = '') {
+  const el = document.getElementById(`${tab}-log`);
+  if (!el) return;
+  const div = document.createElement('div');
+  div.className = `line${cls ? ' ' + cls : ''}`;
+  div.textContent = text;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+// Build chat grid
+const grid = document.getElementById('chat-grid');
+function buildGrid(personas) {
+  grid.innerHTML = '';
+  for (const p of personas) {
+    const pane = document.createElement('div');
+    pane.className = 'chat-pane';
+    pane.id = `pane-${p.id}`;
+    pane.innerHTML = `
+      <header style="border-top: 3px solid ${p.color}">
+        <div class="persona-name">${p.label}</div>
+        <div class="persona-status" id="status-${p.id}">idle</div>
+      </header>
+      <div class="chat-body" id="body-${p.id}"></div>
+    `;
+    grid.appendChild(pane);
+  }
+}
+buildGrid(PERSONAS);
+
+function setStatus(id, text) {
+  const el = document.getElementById(`status-${id}`);
+  if (el) el.textContent = text;
+}
+
+function addMessage(id, who, text) {
+  const body = document.getElementById(`body-${id}`);
+  if (!body) return;
+  const msg = document.createElement('div');
+  msg.className = `msg ${who}`;
+  msg.innerHTML = `<div class="who">${who === 'analyst' ? 'analyst' : 'co-pilot'}</div>` + escapeHtml(text);
+  body.appendChild(msg);
+  body.scrollTop = body.scrollHeight;
+}
+
+function addThought(id, text) {
+  const body = document.getElementById(`body-${id}`);
+  if (!body) return;
+  const t = document.createElement('div');
+  t.className = 'thought';
+  t.textContent = text;
+  body.appendChild(t);
+  body.scrollTop = body.scrollHeight;
+}
+
+function addVerdict(id, verdict, reason) {
+  const body = document.getElementById(`body-${id}`);
+  if (!body) return;
+  const v = document.createElement('div');
+  v.className = `verdict ${verdict}`;
+  v.textContent = `verdict: ${verdict.toUpperCase()}${reason ? ' — ' + reason : ''}`;
+  body.appendChild(v);
+  body.scrollTop = body.scrollHeight;
+  setStatus(id, `done · ${verdict}`);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function clearGrid() {
+  for (const p of PERSONAS) {
+    document.getElementById(`body-${p.id}`).innerHTML = '';
+    setStatus(p.id, 'waiting…');
+  }
+}
+
+function clearLog(tab) {
+  const el = document.getElementById(`${tab}-log`);
+  if (el) el.innerHTML = '';
+}
+
+// SSE helper
+async function streamPOST(url, body, onEvent) {
+  const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        try { onEvent(JSON.parse(line.slice(6))); } catch {}
+      }
+    }
+  }
+}
+
+// ---------- INGEST (Tab 1) ----------
+function handleIngestEvent(evt) {
+  if (evt.type === 'system') logTo('ingest', evt.text);
+  else if (evt.type === 'tool') logTo('ingest', `tool · ${evt.text}`, 'tool');
+  else if (evt.type === 'thinking') logTo('ingest', evt.text.slice(0, 200));
+  else if (evt.type === 'final') logTo('ingest', `→ ${evt.text}`, 'eval-pass');
+  else if (evt.type === 'error') logTo('ingest', `ERROR · ${evt.text}`, 'eval-fail');
+}
+
+document.getElementById('send-slack').onclick = async () => {
+  const type = document.getElementById('slack-type').value;
+  const sender = document.getElementById('slack-sender').value;
+  const content = document.getElementById('slack-content').value;
+  if (!content.trim()) return;
+  const body = { type, sender, content };
+  if (type === 'slack') body.channel = document.getElementById('slack-channel').value;
+  clearLog('ingest');
+  logTo('ingest', `sending ${type} from @${sender}…`);
+  await streamPOST('/send', body, handleIngestEvent);
+  document.getElementById('slack-content').value = '';
+};
+
+document.getElementById('slack-type').onchange = () => {
+  const type = document.getElementById('slack-type').value;
+  document.getElementById('slack-channel-row').style.display = type === 'slack' ? '' : 'none';
+  document.getElementById('slack-sender-row').style.display = type === 'ticket' ? 'none' : '';
+};
+
+const PRESETS = {
+  'maya-dm': {
+    type: 'dm',
+    sender: 'maya.reyes',
+    content: "quick heads up — i'm hearing from CrowdStrike's PM team that Charlotte just shipped first-class OAuth-grant triage at RSA. we're going to get asked about parity on Tuesday's advisory board call. can you shift the rollback plan deadline up to wednesday so we're not flat-footed? also flag this in your morning sync."
+  },
+  'marcus-ping': {
+    type: 'slack',
+    channel: 'eng-cortex',
+    sender: 'marcus.liu',
+    content: "ok eng team — given the 5/5 abandon rate on the OAuth scenario, i'm going to lock the rule migration out of this sprint and put two engineers on the OAuth/SaaS category work full-time through RSA. mfarooq pls confirm. need yes/no by EOD so i can re-cut the sprint."
+  },
+  'customer-ticket': {
+    type: 'ticket',
+    content: "# Ticket #4488\n**Date:** 2026-05-08 02:14\n**Customer:** Tier-2 analyst, Fortune-500 healthcare\n**Severity:** P1\n\nEighth OAuth-grant ticket this week. Co-pilot bailed on a Slack OAuth alert with 'I don't have a category for this alert source.' Customer's CISO has now formally asked for a roadmap commitment by Friday or they're going to start a competitive eval.\n\n**Tagged:** triage-flow, soc-copilot, OAuth, P1, customer-impact, churn-risk"
+  },
+  'sundeep-slack': {
+    type: 'slack',
+    channel: 'leadership-security',
+    sender: 'sundeep.kaur',
+    content: "@maya.reyes circling back from the advisory board prep — three of the seven boards members specifically called out OAuth-grant handling as the area they'll grade us on at RSA. need confidence by monday that mfarooq's 1-pager addresses (a) the missing-category gap, (b) what we're shipping vs. parking, and (c) the rollback story if a customer hits a confidently-wrong dismiss on stage."
+  }
+};
+
+document.querySelectorAll('[data-preset]').forEach(btn => {
+  btn.onclick = () => {
+    const p = PRESETS[btn.dataset.preset];
+    if (!p) return;
+    document.getElementById('slack-type').value = p.type;
+    document.getElementById('slack-type').dispatchEvent(new Event('change'));
+    if (p.channel) document.getElementById('slack-channel').value = p.channel;
+    if (p.sender) document.getElementById('slack-sender').value = p.sender;
+    document.getElementById('slack-content').value = p.content;
+  };
+});
+
+// ---------- CO-PILOT TEST (Tab 2) ----------
+function handleCopilotEvent(evt) {
+  const pid = evt.personaId;
+  if (evt.type === 'run-start') {
+    logTo('copilot', `run started · ${evt.runId}${evt.replay ? ' (replay)' : ''}`);
+    if (evt.scenario) logTo('copilot', `scenario: ${evt.scenario}`);
+    if (evt.prompt) logTo('copilot', `prompt: ${evt.prompt}`);
+  } else if (evt.type === 'start' && pid) {
+    setStatus(pid, 'starting…');
+  } else if (evt.type === 'thought' && pid) {
+    addThought(pid, evt.text);
+  } else if (evt.type === 'message' && pid) {
+    addMessage(pid, evt.from, evt.text);
+    setStatus(pid, evt.from === 'analyst' ? 'analyst speaking' : 'co-pilot replied');
+  } else if (evt.type === 'verdict' && pid) {
+    addVerdict(pid, evt.verdict, evt.reason);
+  } else if (evt.type === 'all-done') {
+    logTo('copilot', `all personas done · ${evt.runId}`);
+  } else if (evt.type === 'eval') {
+    const pass = evt.pass;
+    logTo('copilot', `engagement eval: ${evt.engaged}/${evt.total} engaged · ${pass ? 'PASS' : 'FAIL'}`, pass ? 'eval-pass' : 'eval-fail');
+  } else if (evt.type === 'consolidate-tool') {
+    logTo('copilot', `consolidate · ${evt.text}`, 'tool');
+  } else if (evt.type === 'consolidate-final') {
+    logTo('copilot', `consolidate done — ${evt.text}`);
+  } else if (evt.type === 'consolidate-done') {
+    logTo('copilot', `findings written → wiki/topics/triage-flow-findings.md`, 'eval-pass');
+  } else if (evt.type === 'system') {
+    logTo('copilot', evt.text);
+  } else if (evt.type === 'error' || evt.type === 'fatal') {
+    logTo('copilot', `ERROR · ${evt.message || evt.text}`, 'eval-fail');
+  }
+}
+
+document.getElementById('run-test').onclick = async () => {
+  clearGrid();
+  clearLog('copilot');
+  await streamPOST('/run-test', null, handleCopilotEvent);
+};
+
+document.getElementById('show-prompt').onclick = () => window.open('/prompt', '_blank');
+
+document.getElementById('replay-btn').onclick = async () => {
+  const runId = document.getElementById('replay-select').value;
+  if (!runId) return;
+  clearGrid();
+  clearLog('copilot');
+  await streamPOST('/replay', { runId }, handleCopilotEvent);
+};
+
+// ---------- BRIEFING (Tab 3) ----------
+function handleBriefEvent(evt) {
+  if (evt.type === 'system') logTo('brief', evt.text);
+  else if (evt.type === 'tool') logTo('brief', `tool · ${evt.text}`, 'tool');
+  else if (evt.type === 'brief') {
+    document.getElementById('brief-output').style.display = 'block';
+    document.getElementById('brief-output').textContent = evt.text;
+    logTo('brief', 'brief printed above', 'eval-pass');
+  } else if (evt.type === 'error') logTo('brief', `ERROR · ${evt.text}`, 'eval-fail');
+}
+
+document.getElementById('run-brief').onclick = async () => {
+  document.getElementById('brief-output').style.display = 'none';
+  document.getElementById('brief-output').textContent = '';
+  clearLog('brief');
+  logTo('brief', 'briefing routine fired…');
+  await streamPOST('/brief', null, handleBriefEvent);
+};
+
+// Load replay list
+async function refreshReplays() {
+  try {
+    const r = await fetch('/replays').then(r => r.json());
+    const sel = document.getElementById('replay-select');
+    sel.innerHTML = '<option value="">— or replay a past run —</option>';
+    for (const run of r.runs) {
+      const opt = document.createElement('option');
+      opt.value = run.runId;
+      opt.textContent = `${run.runId}${run.finishedAt ? ' · ' + run.finishedAt.slice(0, 16) : ''}`;
+      sel.appendChild(opt);
+    }
+  } catch {}
+}
+refreshReplays();
+
+// Snapshot / reset
+async function refreshSnapInfo() {
+  try {
+    const info = await fetch('/snapshot').then(r => r.json());
+    const el = document.getElementById('snap-info');
+    if (info.exists) {
+      const dt = new Date(info.takenAt);
+      el.textContent = `baseline: ${dt.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} (${info.replays} runs)`;
+    } else {
+      el.textContent = 'baseline: none — click 📸 to save one';
+    }
+  } catch {}
+}
+refreshSnapInfo();
+
+document.getElementById('snap-btn').onclick = async () => {
+  if (!confirm('Save the current raw/ and wiki/ state as the new baseline? Any future ↺ Reset will restore to this point.')) return;
+  const r = await fetch('/snapshot', { method: 'POST' }).then(r => r.json());
+  if (r.ok) {
+    refreshSnapInfo();
+    alert(`Snapshot saved at ${r.takenAt} (${r.replays} replay runs preserved).`);
+  } else {
+    alert(`Snapshot failed: ${r.error || 'unknown error'}`);
+  }
+};
+
+document.getElementById('reset-btn').onclick = async () => {
+  if (!confirm('Reset raw/ and wiki/ to the saved baseline?\n\nThis will:\n• overwrite any wiki edits made since the snapshot\n• delete any replay runs added since the snapshot\n\nUI panes will be cleared. Continue?')) return;
+  const r = await fetch('/reset', { method: 'POST' }).then(r => r.json());
+  if (r.ok) {
+    clearGrid();
+    clearLog('ingest');
+    clearLog('copilot');
+    clearLog('brief');
+    document.getElementById('brief-output').style.display = 'none';
+    document.getElementById('brief-output').textContent = '';
+    refreshReplays();
+    logTo('ingest', `↺ reset to baseline (${r.restoredFrom})`, 'eval-pass');
+    logTo('copilot', `↺ reset to baseline (${r.restoredFrom})`, 'eval-pass');
+    logTo('brief', `↺ reset to baseline (${r.restoredFrom})`, 'eval-pass');
+  } else {
+    alert(`Reset failed: ${r.error || 'unknown error'}`);
+  }
+};
+</script>
+</body>
+</html>

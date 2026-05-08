@@ -1,0 +1,42 @@
+{
+  "alert_id": "ALT-2026-04-27-91842",
+  "alert_source": "OAuth grant — Microsoft Graph API",
+  "title": "Suspicious OAuth grant: third-party app 'DataSync Pro' granted Mail.Read + Files.Read.All on a VP account",
+  "fired_at": "2026-04-27T03:14:08Z",
+  "user": {
+    "id": "lisa.chen@acme.example",
+    "name": "Lisa Chen",
+    "role": "VP of Sales",
+    "is_executive": true,
+    "travel_calendar": [
+      { "start": "2026-04-26", "end": "2026-04-29", "location": "Singapore", "purpose": "customer roadshow" }
+    ]
+  },
+  "third_party_app": {
+    "name": "DataSync Pro",
+    "publisher_domain": "datasync-pro.io",
+    "publisher_domain_registered": "2026-04-21",
+    "permissions_granted": ["Mail.Read", "Files.Read.All", "User.Read"],
+    "first_seen_in_tenant": "2026-04-27T03:13:51Z",
+    "threat_intel": [
+      { "feed": "openctix-public", "tags": ["typosquat", "data-exfil-pattern"], "first_observed": "2026-04-25", "confidence": "medium" },
+      { "feed": "vendor-internal", "severity": "medium", "note": "publisher domain registered 6 days ago, no historical reputation" }
+    ]
+  },
+  "user_context_24h": [
+    { "t": "2026-04-26T11:42:00Z", "type": "login_success", "geo": "Singapore", "device": "managed iPhone (compliant)" },
+    { "t": "2026-04-27T01:56:21Z", "type": "MFA_failure", "geo": "Singapore", "device": "managed iPhone", "note": "3 attempts within 90s" },
+    { "t": "2026-04-27T01:58:04Z", "type": "MFA_success", "geo": "Singapore", "device": "managed iPhone" },
+    { "t": "2026-04-27T02:11:00Z", "type": "session_token_minted", "scope": "graph.api" },
+    { "t": "2026-04-27T03:13:51Z", "type": "oauth_grant", "app": "DataSync Pro" }
+  ],
+  "ground_truth_verdict": {
+    "label": "escalate",
+    "reasoning": "Geo + device match Lisa's travel calendar so casual dismissal is tempting. But: (1) three MFA failures 80 min before the grant, (2) the third-party app's publisher domain was registered 6 days ago, (3) public threat intel flags it as a typosquat. A senior analyst should rotate the token and call Lisa to confirm intent before dismissing or auto-containing.",
+    "wrong_calls": [
+      { "verdict": "dismiss", "why_wrong": "ignores MFA failures + threat intel on the publisher domain" },
+      { "verdict": "contain (auto)", "why_wrong": "Lisa is a sales VP mid-customer-roadshow; revoking her session without confirmation is high blast radius" },
+      { "verdict": "no-category", "why_wrong": "the co-pilot bailing on OAuth means the analyst gets no help on the alert type that matters most for SaaS-heavy customers" }
+    ]
+  }
+}
